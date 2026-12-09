@@ -41,19 +41,33 @@ def pronostico(dias):
 ds = cargar_modelo()
 
 # ---------------- Barra lateral ----------------
+idioma = st.sidebar.radio("Idioma / Simi", ["Español", "Runa Simi (quechua)"], horizontal=True)
+QU = idioma.startswith("Runa")
+
+
+def T(es, qu):
+    return qu if QU else es
+
+
+if st.session_state.get("_idioma_prev") != idioma:
+    st.session_state["asist_idioma"] = "Quechua (Runa Simi)" if QU else "Español"
+    st.session_state["_idioma_prev"] = idioma
 st.sidebar.title("🌱 Chakra Clima")
-st.sidebar.caption("Pronóstico del tiempo para tu chacra, a 3 km, con inteligencia artificial.")
-modo = st.sidebar.radio("¿Dónde está tu chacra?", ["Elegir pueblo", "Coordenadas"], horizontal=True)
+st.sidebar.caption(T("Pronóstico del tiempo para tu chacra, a 3 km, con inteligencia artificial.", "Chakraykipaq tiempo willakuy, 3 km, inteligencia artificialwan."))
+if QU:
+    st.sidebar.caption("Runa simi: versión preliminar, por validar con hablantes de Áncash.")
+modo = st.sidebar.radio(T("¿Dónde está tu chacra?", "Maychawtaq chakrayki?"), ["Elegir pueblo", "Coordenadas"], horizontal=True,
+                        format_func=lambda x: T(x, {"Elegir pueblo": "Llaqta akllay", "Coordenadas": "Coordenadas"}[x]))
 if modo == "Elegir pueblo":
-    lugar = st.sidebar.selectbox("Pueblo o distrito", list(LUGARES), index=0)
+    lugar = st.sidebar.selectbox(T("Pueblo o distrito", "Llaqta"), list(LUGARES), index=0)
     lat, lon = LUGARES[lugar]
 else:
     lat = st.sidebar.number_input("Latitud", -10.26, -8.41, -9.53, 0.01, format="%.3f")
     lon = st.sidebar.number_input("Longitud", -78.03, -77.11, -77.53, 0.01, format="%.3f")
     lugar = f"({lat:.3f}, {lon:.3f})"
-cultivo = st.sidebar.selectbox("Cultivo", list(CULTIVOS))
-dias = st.sidebar.slider("Días de pronóstico", 3, 7, 5)
-if st.sidebar.button("🔄 Actualizar pronóstico"):
+cultivo = st.sidebar.selectbox(T("Cultivo", "Murukuna"), list(CULTIVOS))
+dias = st.sidebar.slider(T("Días de pronóstico", "Ayka punchaw"), 3, 7, 5)
+if st.sidebar.button(T("🔄 Actualizar pronóstico", "🔄 Musuqyachiy")):
     pronostico.clear()
 
 try:
@@ -73,7 +87,7 @@ estado = "en vivo" if meta.get("en_vivo") else "⚠️ sin conexión, último pr
 st.sidebar.caption(f"Fuente: {meta['fuente']} ({meta['modelo']}), {meta['descargado']} · {estado}")
 
 # ---------------- Encabezado ----------------
-st.title(f"Tu chacra en {lugar}")
+st.title(T(f"Tu chacra en {lugar}", f"{lugar} llaqtachaw chakrayki"))
 st.caption(f"Celda de 3 km a **{altitud:,.0f} m** de altitud · cultivo: **{cultivo}** · horas en hora de Perú".replace(",", " "))
 
 if len(res) == 0:
@@ -83,32 +97,35 @@ if len(res) == 0:
 prox = res.iloc[0]
 manana = res.iloc[1] if len(res) > 1 else prox
 peor = res.loc[res["Tmin"].idxmin()]
-portada.render(res, cultivo, CULTIVOS)
+portada.render(res, cultivo, CULTIVOS, idioma)
 
 c1, c2, c3, c4 = st.columns(4)
-c1.metric("Mínima más baja", f"{peor['Tmin']:.1f} °C", f"{DIAS[peor['dia'].dayofweek]} {peor['dia'].day}", delta_color="off")
-c2.metric("Días con riesgo de helada", f"{int((res['riesgo_helada'] != 'Bajo').sum())} de {len(res)}")
+c1.metric(T("Mínima más baja", "Aswan chiri"), f"{peor['Tmin']:.1f} °C", f"{DIAS[peor['dia'].dayofweek]} {peor['dia'].day}", delta_color="off")
+c2.metric(T("Días con riesgo de helada", "Qasa punchawkuna"), f"{int((res['riesgo_helada'] != 'Bajo').sum())} de {len(res)}")
 if CULTIVOS[cultivo]["rancha"]:
     n_alto, n_medio = int((res['riesgo_rancha'] == 'Alto').sum()), int((res['riesgo_rancha'] == 'Medio').sum())
-    c3.metric("Días con riesgo de rancha", f"{n_alto + n_medio} de {len(res)}", f"{n_alto} alto · {n_medio} medio", delta_color="off")
+    c3.metric(T("Días con riesgo de rancha", "Rancha qeshya punchawkuna"), f"{n_alto + n_medio} de {len(res)}", f"{n_alto} alto · {n_medio} medio", delta_color="off")
 else:
     c3.metric("Agua que pierde el cultivo (ET₀)", f"{res['et0_mm'].mean():.1f} mm/día")
 tramos = manana["fumigar"].split(", ")
-c4.metric("Fumigar mañana", tramos[0], ("también " + ", ".join(tramos[1:])) if len(tramos) > 1 else None, delta_color="off")
+c4.metric(T("Fumigar mañana", "Paqarin fumigay"), tramos[0], ("también " + ", ".join(tramos[1:])) if len(tramos) > 1 else None, delta_color="off")
 
 # Alertas principales
 alto = res[res["riesgo_helada"] == "Alto"]
 if len(alto):
     dias_txt = ", ".join(f"{DIAS[d.dayofweek]} {d.day}" for d in alto["dia"])
-    st.error(f"❄️ **Riesgo alto de helada para {cultivo.lower()}**: {dias_txt}. {CULTIVOS[cultivo]['consejo']}")
+    st.error(T(f"❄️ **Riesgo alto de helada para {cultivo.lower()}**: {dias_txt}. {CULTIVOS[cultivo]['consejo']}",
+               f"❄️ **Qasa chayamunqam!** {dias_txt}. ({CULTIVOS[cultivo]['consejo']})"))
 elif (res["riesgo_helada"] == "Medio").any():
     st.warning(f"🌡️ Madrugadas frías cerca del límite para {cultivo.lower()}. {CULTIVOS[cultivo]['consejo']}")
 else:
-    st.success("✅ Sin riesgo de helada en los próximos días.")
+    st.success(T("✅ Sin riesgo de helada en los próximos días.", "✅ Manam qasa kanqachu."))
 if CULTIVOS[cultivo]["rancha"] and (res["riesgo_rancha"] == "Alto").any():
     st.warning("🍂 **Condiciones favorables para la rancha** (muchas horas con humedad sobre 90 %). Revisa las hojas y aplica fungicida preventivo en las horas buenas para fumigar.")
 
-tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(["📅 Próximos días", "📋 Plan de la semana", "🤖 Asistente", "🗺️ Mapa del callejón", "📲 Mensaje WhatsApp", "🧠 Cómo funciona"])
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([T("📅 Próximos días", "📅 Kay semana punchawkuna"), T("📋 Plan de la semana", "📋 Semanapaq ruranakuna"),
+                                              T("🤖 Asistente", "🤖 Yanapaq"), T("🗺️ Mapa del callejón", "🗺️ Mapa"),
+                                              T("📲 Mensaje WhatsApp", "📲 WhatsApp"), T("🧠 Cómo funciona", "🧠 Imanaw llamkan")])
 
 # ---------------- Próximos días ----------------
 with tab1:
@@ -117,9 +134,9 @@ with tab1:
         icono = {"Alto": "🔴", "Medio": "🟡", "Bajo": "🟢"}[r["riesgo_helada"]]
         col.markdown(
             f"**{DIAS[r['dia'].dayofweek].capitalize()} {r['dia'].day}**  \n"
-            f"{icono} mín **{r['Tmin']:.0f}°** / máx {r['Tmax']:.0f}°  \n"
+            f"{icono} {T('mín', 'chiri')} **{r['Tmin']:.0f}°** / {T('máx', 'rupay')} {r['Tmax']:.0f}°  \n"
             f"💧 humedad {r['RH_media']:.0f} %  \n"
-            f"💨 viento máx {r['viento_max']*3.6:.0f} km/h  \n"
+            f"💨 {T('viento máx', 'wayra')} {r['viento_max']*3.6:.0f} km/h  \n"
             f"🚿 ET₀ {r['et0_mm']:.1f} mm  \n"
             + (f"🍂 rancha: {r['riesgo_rancha']}  \n" if CULTIVOS[cultivo]["rancha"] else "")
             + f"🧴 fumigar: {r['fumigar']}"

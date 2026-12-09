@@ -19,8 +19,10 @@ def frase(res, cultivo, cultivos):
     return "#5cb85c", "✅", f"Mañana {dia} es un buen día: mínima {r['Tmin']:.0f} °C, máxima {r['Tmax']:.0f} °C. Puedes fumigar en: {r['fumigar']}."
 
 
-def render(res, cultivo, cultivos):
+def render(res, cultivo, cultivos, idioma="Español"):
     color, icono, texto = frase(res, cultivo, cultivos)
+    if idioma.startswith("Runa"):
+        texto = "Paqarin: " + texto
     t = html.escape(texto).replace("'", "\\'")
     components.html(f"""
 <div style="background:{color};color:white;border-radius:14px;padding:16px 20px;font-family:sans-serif;display:flex;align-items:center;gap:16px">
