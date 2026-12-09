@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+APP_final3/cache/
+*.csv
+DATA/*
+!DATA/static.npz
+!DATA/README.md

@@ -1,0 +1,6 @@
+torch
+numpy
+pandas
+requests
+streamlit>=1.40
+plotly
